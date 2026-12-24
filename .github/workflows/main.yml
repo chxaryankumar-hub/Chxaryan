@@ -36,6 +36,8 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with: accept_licence y
+          
 
       - name: Locate User Panel & Grant Permissions
         id: find_project
