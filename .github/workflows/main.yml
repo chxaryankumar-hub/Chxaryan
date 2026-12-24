@@ -1,0 +1,68 @@
+name: Build User Panel APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+  actions: read
+  checks: write
+
+jobs:
+  build-user-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Extract ZIP if uploaded as archive
+        run: |
+          if [ -f "user_panel.zip" ] || ls *.zip 1> /dev/null 2>&1; then
+            for z in *.zip; do
+              unzip -oq "$z" -d extracted_project
+            done
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          java-version: '17'
+          distribution: 'temurin'
+          cache: 'gradle'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Locate User Panel & Grant Permissions
+        id: find_project
+        run: |
+          # Search for gradlew inside User Panel folder or root
+          GRADLE_PATH=$(find . -maxdepth 4 -iname "*user*" -type d -exec find {} -name "gradlew" \; | head -n 1)
+          if [ -z "$GRADLE_PATH" ]; then
+            GRADLE_PATH=$(find . -maxdepth 4 -name "gradlew" | head -n 1)
+          fi
+          PROJECT_DIR=$(dirname "$GRADLE_PATH")
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          chmod +x "$GRADLE_PATH"
+
+      - name: Copy User Logo (if present in root)
+        run: |
+          if [ -f "user.png" ]; then
+            find "$PROJECT_DIR" -path "*/res/mipmap-*/ic_launcher.png" -exec cp user.png {} \;
+            find "$PROJECT_DIR" -path "*/res/mipmap-*/ic_launcher_round.png" -exec cp user.png {} \;
+          fi
+
+      - name: Build User Panel Debug APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - name: Upload User Panel APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: User-Panel-APK
+          path: ${{ env.PROJECT_DIR }}/**/build/outputs/apk/debug/*.apk
+          retention-days: 7
